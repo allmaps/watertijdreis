@@ -4,6 +4,7 @@ import { RasterMapLayer } from "./RasterMapLayer.svelte";
 import { VectorMapLayer } from "./VectorMapLayer.svelte";
 import { AhnMapLayer } from "./AhnMapLayer.svelte";
 import type { MapContext } from "./mapContext.svelte";
+import { ProtomapsLayer } from "./ProtomapsLayer.svelte";
 
 export function createAvailableLayers(mapContext: MapContext): MapLayer[] {
 	return [
@@ -13,6 +14,7 @@ export function createAvailableLayers(mapContext: MapContext): MapLayer[] {
 			id: "waterschapsgrenzen",
 			name: "Waterschapsgrenzen",
 			themeColor: "#75f",
+			opacity: 1,
 			sourceId: "waterschapsgrenzen",
 			data: "./waterschapsgrenzen.geojson",
 			labelField: "naam",
@@ -22,6 +24,7 @@ export function createAvailableLayers(mapContext: MapContext): MapLayer[] {
 			id: "satelliet",
 			name: "Luchtfoto Actueel Ortho 25cm RGB",
 			themeColor: "#4a4",
+			opacity: 0.7,
 			type: "pdok-wms",
 			sourceId: "satelliet",
 			layerId: "satelliet-layer",
@@ -32,7 +35,22 @@ export function createAvailableLayers(mapContext: MapContext): MapLayer[] {
 			maxzoom: 20,
 			added: false,
 		}),
-		new AhnMapLayer({ id: "ahn", name: "Dynamische Hoogtekaart", themeColor: "#fa4" }),
+		new AhnMapLayer({ id: "ahn", name: "Dynamische Hoogtekaart", themeColor: "#fa4", opacity: 0.7 }),
+		new ProtomapsLayer({ id: "basemap", name: "Basiskaart", themeColor: "#888", opacity: 0.7, part: "all" }),
+		new ProtomapsLayer({
+			id: "basemap-water",
+			name: "Water (basiskaart)",
+			themeColor: "#59f",
+			opacity: 1,
+			part: "water",
+		}),
+		new ProtomapsLayer({
+			id: "basemap-labels",
+			name: "Plaatsnamen (basiskaart)",
+			themeColor: "#888",
+			opacity: 1,
+			part: "labels",
+		}),
 	];
 }
 

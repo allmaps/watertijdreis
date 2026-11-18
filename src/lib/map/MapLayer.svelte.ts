@@ -1,6 +1,6 @@
 import type { Map as MaplibreMap, MapMouseEvent } from "maplibre-gl";
 
-export type MapLayerType = "pdok-wms" | "historic-series" | "ahn";
+export type MapLayerType = "pdok-wms" | "historic-series" | "ahn" | "vector" | "basemap";
 
 export interface MapLayerOptions {
 	id: string;
@@ -8,6 +8,7 @@ export interface MapLayerOptions {
 	themeColor: string;
 	type: MapLayerType;
 	visible?: boolean;
+	opacity?: number;
 	added?: boolean;
 	movable?: boolean;
 }
@@ -21,7 +22,7 @@ export abstract class MapLayer {
 
 	added = $state(false);
 	visible = $state(true);
-	opacity = $state(0.7);
+	opacity = $state(1);
 	suppressed = $state(false);
 
 	effectiveVisible = $derived(this.added && this.visible && !this.suppressed);
@@ -30,12 +31,22 @@ export abstract class MapLayer {
 
 	#disposeEffects: () => void;
 
-	constructor({ id, name, themeColor, type, visible = true, added = false, movable = true }: MapLayerOptions) {
+	constructor({
+		id,
+		name,
+		themeColor,
+		type,
+		visible = true,
+		opacity = 1,
+		added = false,
+		movable = true,
+	}: MapLayerOptions) {
 		this.id = id;
 		this.name = name;
 		this.themeColor = themeColor;
 		this.type = type;
 		this.visible = visible;
+		this.opacity = opacity;
 		this.added = added;
 		this.movable = movable;
 

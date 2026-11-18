@@ -29,8 +29,6 @@ export class HistoricMapSeries extends MapLayer {
 	readonly source: SeriesSource;
 	hasEditions = $state(false);
 
-	opacity = $state(1);
-
 	warpedMapLayer: WarpedMapLayer;
 
 	#loadPromise: Promise<void> | null = null;
@@ -106,6 +104,7 @@ export class HistoricMapSeries extends MapLayer {
 		{ id, name, themeColor, source, added, movable }: HistoricMapSeriesOptions
 	) {
 		super({ id, name, themeColor, type: "historic-series", visible: true, added, movable });
+		this.opacity = 1;
 
 		this.context = context;
 		this.source = source;
