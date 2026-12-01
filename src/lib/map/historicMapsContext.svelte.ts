@@ -1,5 +1,5 @@
 import { untrack } from "svelte";
-import type { Filter, HistoricMap, HistoricMapSeriesOptions } from "$lib/types/historicmap";
+import type { CollectionConfig, Filter, HistoricMap, HistoricMapSeriesOptions } from "$lib/types/historicmap";
 import type { MapView } from "$lib/types/map";
 import type { MapContext } from "./mapContext.svelte";
 import { HistoricMapSeries } from "./HistoricMapSeries.svelte";
@@ -7,6 +7,35 @@ import { SheetInfo } from "./sheetInfo.svelte";
 
 const SPRITE_JSON = "/sprites/regular-sheets-128.json";
 const SPRITE_IMAGE = "/sprites/regular-sheets-128.jpg";
+
+const collection = (n: number, title: string, sheets: string, description?: string): CollectionConfig => {
+	const nr = String(n).padStart(2, "0");
+	return { id: `D.${nr}`, title, sheets, description, url: `/annotations/nieuwe-stijl/series-${nr}.json` };
+};
+
+const RIVIERKAARTEN_NIEUW: CollectionConfig[] = [
+	collection(2, "Boven-Rijn, Waal en Boven-Merwede", "100-126"),
+	collection(3, "Pannerdensch Kanaal, Nederrijn en Lek", "201-224"),
+	collection(4, "Maas (van Eijsden tot Gennep)", "301-335"),
+	collection(5, "Maas (vanaf Gennep), Heusdensch Kanaal en Afgedamde Maas", "336-354 en 782-796"),
+	collection(6, "Bergsche Maas, Amer, Biesbosch en Nieuwe Merwede", "355-365 en 367-376"),
+	collection(7, "IJssel, Zwarte Water, Zwolsche Diep, Ganzendiep en Goot", "401-437"),
+	collection(8, "Nieuwe Maas, Scheur en Nieuwe Waterweg", "501-530"),
+	collection(9, "Hollandsche IJssel (benedenstrooms van Gouda)", "601-611"),
+	collection(10, "Boven- en Beneden-Merwede en Wantij", "701-721 en 774-781"),
+	collection(11, "Oude Maas, Krabbegeul", "722-749"),
+	collection(12, "Noord", "750-758"),
+	collection(13, "Dordtsche Kil, Mallegat", "759-763"),
+	collection(14, "Spui", "764-773"),
+	collection(15, "Hollandsch Diep", "801-836"),
+	collection(16, "Haringvliet", "837-893"),
+	collection(
+		17,
+		"Maasgrens met België, ten zuiden van Maastricht",
+		"",
+		"Bijlagen bij de overeenkomst tussen het Koninkrijk der Nederlanden en het Koninkrijk België tot aanpassing van de grens tussen beiden landen aan veranderingen in de loop van de Maas ten zuiden van Maastricht"
+	),
+];
 
 const SERIES_CONFIG: HistoricMapSeriesOptions[] = [
 	{
@@ -31,12 +60,18 @@ const SERIES_CONFIG: HistoricMapSeriesOptions[] = [
 	},
 	{
 		id: "rk",
-		name: "Rivierkaart",
+		name: "Rivierkaart - Eerste editie",
 		themeColor: "#44aaff",
 		source: {
 			kind: "annotation",
 			url: "./rivierkaart-tweede-herziening.json",
 		},
+	},
+	{
+		id: "rk-nieuw",
+		name: "Rivierkaart - Nieuwe stijl",
+		themeColor: "#2ec4b6",
+		source: { kind: "annotation-collections", collections: RIVIERKAARTEN_NIEUW },
 	},
 ];
 

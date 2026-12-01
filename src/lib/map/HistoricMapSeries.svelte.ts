@@ -1,4 +1,4 @@
-import { SvelteMap } from "svelte/reactivity";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { WarpedMapLayer } from "@allmaps/maplibre";
 import * as turf from "@turf/turf";
 import type { GeoJSONSource, Map as MaplibreMap, MapGeoJSONFeature, MapMouseEvent } from "maplibre-gl";
@@ -6,7 +6,9 @@ import { transformToIIIFInfoJson } from "$lib/utils/allmaps";
 import { calculateFilteredMapIds } from "./HistoricMapFilter";
 import type { HistoricMapsContext } from "./historicMapsContext.svelte";
 import { MapLayer } from "./MapLayer.svelte";
+import { loadJson } from "$lib/utils/loadJson";
 import type {
+	CollectionState,
 	EditionRange,
 	Filter,
 	HistoricMap,
@@ -28,6 +30,9 @@ export class HistoricMapSeries extends MapLayer {
 	context: HistoricMapsContext;
 	readonly source: SeriesSource;
 	hasEditions = $state(false);
+
+	collections = $state<CollectionState[]>([]);
+	activeCollections = new SvelteSet<string>();
 
 	warpedMapLayer: WarpedMapLayer;
 
@@ -108,6 +113,7 @@ export class HistoricMapSeries extends MapLayer {
 
 		this.context = context;
 		this.source = source;
+		this.collections = this.#initialCollections();
 		this.warpedMapLayer = this.#createWarpedMapLayer();
 
 		$effect.root(() => {
@@ -121,6 +127,12 @@ export class HistoricMapSeries extends MapLayer {
 
 	#createWarpedMapLayer() {
 		return new WarpedMapLayer({ layerId: `warped-map-layer-${this.id}` });
+	}
+
+	#initialCollections(): CollectionState[] {
+		return this.source.kind === "annotation-collections"
+			? this.source.collections.map((c) => ({ ...c, status: "idle" as const }))
+			: [];
 	}
 
 	mount(map: MaplibreMap) {
@@ -166,6 +178,9 @@ export class HistoricMapSeries extends MapLayer {
 		this.hasEditions = false;
 		this.#loadPromise = null;
 
+		this.collections = this.#initialCollections();
+		this.activeCollections.clear();
+
 		this.warpedMapLayer = this.#createWarpedMapLayer();
 		this.context.updateViewportMaps();
 	}
@@ -203,7 +218,6 @@ export class HistoricMapSeries extends MapLayer {
 	}
 
 	protected applyOpacity(opacity: number) {
-		// Bypass Allmaps' opacity animation path so slider changes trigger a redraw.
 		this.warpedMapLayer.setLayerOptions({ opacity }, { animate: false });
 	}
 
@@ -352,7 +366,8 @@ export class HistoricMapSeries extends MapLayer {
 		try {
 			const { source } = this;
 			if (source.kind === "annotation") await this.#loadAnnotation(layer, source.url);
-			else await this.#loadGeoreferencedMaps(layer, source.url, source.sprites);
+			else if (source.kind === "georeferenced-maps")
+				await this.#loadGeoreferencedMaps(layer, source.url, source.sprites);
 
 			if (layer !== this.warpedMapLayer) return;
 
@@ -391,8 +406,66 @@ export class HistoricMapSeries extends MapLayer {
 		}
 	}
 
+	async loadCollectionIndex() {
+		await Promise.all(
+			this.collections.map(async (c) => {
+				if (c.count !== undefined) return;
+				try {
+					const annotation = await loadJson<{ items?: unknown[] }>(c.url);
+					c.count = annotation.items?.length ?? 0;
+				} catch {
+					//
+				}
+			})
+		);
+	}
+
+	async toggleCollection(id: string) {
+		if (this.activeCollections.has(id)) {
+			this.activeCollections.delete(id);
+			return;
+		}
+		this.activeCollections.add(id);
+		await this.#loadCollection(id);
+	}
+
+	async setAllCollections(on: boolean) {
+		if (!on) {
+			this.activeCollections.clear();
+			return;
+		}
+		for (const c of this.collections) this.activeCollections.add(c.id);
+		await Promise.all(this.collections.map((c) => this.#loadCollection(c.id)));
+	}
+
+	async #loadCollection(id: string) {
+		const state = this.collections.find((c) => c.id === id);
+		if (!state || state.status === "loading" || state.status === "ready") return;
+
+		const layer = this.warpedMapLayer;
+		state.status = "loading";
+
+		try {
+			const annotation = await loadJson<unknown>(state.url);
+			const results = await layer.addGeoreferenceAnnotation(annotation);
+			if (layer !== this.warpedMapLayer) return;
+
+			for (const result of results) {
+				if (result.ok) this.#registerMap(layer, result.mapId, { collection: id });
+				else console.warn(`HistoricMapSeries (${this.name}) ${id}: kaart ${result.index} mislukt`, result);
+			}
+
+			state.count = results.filter((r) => r.ok).length;
+			state.status = "ready";
+		} catch (error) {
+			state.status = "error";
+			this.activeCollections.delete(id);
+			console.error(`HistoricMapSeries (${this.name}) ${id}: Fout tijdens het laden:`, error);
+		}
+	}
+
 	#registerMap(layer: WarpedMapLayer, id: string, extra: Partial<HistoricMap> = {}) {
-		if (layer !== this.warpedMapLayer) return; // verouderd
+		if (layer !== this.warpedMapLayer) return;
 
 		const warpedMap = layer.getWarpedMap(id);
 		if (!warpedMap) {
@@ -423,13 +496,29 @@ export class HistoricMapSeries extends MapLayer {
 	applyFilter(filter: Filter = this.filter) {
 		if (!this.mapsLoaded || !this.effectiveVisible) return;
 
-		if (!this.mapsLoaded || !this.effectiveVisible) return;
-
 		const defaultOptions = { applyMask: true, transformationType: "thinPlateSpline", saturation: 1 };
 
 		if (!this.hasEditions) {
-			this.warpedMapLayer.setMapsOptions(Array.from(this.mapsById.keys()), { ...defaultOptions, visible: true });
-			for (const [id, historicMap] of this.mapsById) this.visibleMaps.set(id, historicMap);
+			const show: [string, HistoricMap][] = [];
+			const hide: string[] = [];
+
+			for (const [id, historicMap] of this.mapsById) {
+				const active = !historicMap.collection || this.activeCollections.has(historicMap.collection);
+				if (active) show.push([id, historicMap]);
+				else hide.push(id);
+			}
+
+			if (show.length) {
+				this.warpedMapLayer.setMapsOptions(
+					show.map(([id]) => id),
+					{ ...defaultOptions, visible: true }
+				);
+			}
+			if (hide.length) this.warpedMapLayer.setMapsOptions(hide, { ...defaultOptions, visible: false });
+
+			for (const id of hide) this.visibleMaps.delete(id);
+			for (const [id, historicMap] of show) this.visibleMaps.set(id, historicMap);
+
 			this.updateOutlines();
 			return;
 		}

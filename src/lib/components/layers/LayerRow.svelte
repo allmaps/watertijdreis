@@ -68,7 +68,20 @@
 	</div>
 
 	<div class="flex shrink-0 items-center gap-2">
-		{#if layer instanceof HistoricMapSeries && !layer.mapsLoaded}
+		{#if layer instanceof HistoricMapSeries && layer.collections.length}
+			<button
+				type="button"
+				onclick={onSettingsClick}
+				class="shrink-0 cursor-pointer rounded-md border px-1.5 py-0.5 whitespace-nowrap"
+				style:background="color-mix(in srgb, {layer.themeColor} 20%, transparent)"
+				style:border-color="color-mix(in srgb, {layer.themeColor} 50%, transparent)"
+				style:color="color-mix(in srgb, {layer.themeColor} 50%, #ffffff)"
+			>
+				{layer.activeCollections.size
+					? `Hist. ${layer.activeCollections.size} / ${layer.collections.length}`
+					: "Kies verzameling"}
+			</button>
+		{:else if layer instanceof HistoricMapSeries && !layer.mapsLoaded}
 			<span class="whitespace-nowrap text-white/50">Laden…</span>
 		{:else}
 			{@const isHistoric = layer instanceof HistoricMapSeries}

@@ -19,6 +19,22 @@ export type HistoricMap = {
 	yearStart?: number;
 	yearEnd?: number;
 	type?: string;
+	collection?: string;
+};
+
+export type CollectionConfig = {
+	id: string;
+	title: string;
+	sheets?: string;
+	description?: string;
+	url: string;
+};
+
+export type CollectionStatus = "idle" | "loading" | "ready" | "error";
+
+export type CollectionState = CollectionConfig & {
+	status: CollectionStatus;
+	count?: number;
 };
 
 export type Filter = {
@@ -37,7 +53,8 @@ export type SpriteConfig = {
 
 export type SeriesSource =
 	| { kind: "georeferenced-maps"; url: string; sprites?: SpriteConfig }
-	| { kind: "annotation"; url: string };
+	| { kind: "annotation"; url: string }
+	| { kind: "annotation-collections"; collections: CollectionConfig[] };
 
 export type HistoricMapSeriesOptions = {
 	id: string;

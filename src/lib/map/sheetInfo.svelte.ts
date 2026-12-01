@@ -3,6 +3,7 @@ import type { HistoricMap } from "$lib/types/historicmap";
 import { registerBacksideMap } from "$lib/utils/allmaps";
 import type { HistoricMapsContext } from "$lib/map/historicMapsContext.svelte";
 import type { MapContext } from "$lib/map/mapContext.svelte";
+import { loadJson } from "$lib/utils/loadJson";
 
 export const MANIFEST_URL = "https://tu-delft-heritage.github.io/watertijdreis-data/collection.json";
 
@@ -37,20 +38,6 @@ export type SheetLinks = {
 };
 
 type Status = "idle" | "loading" | "ready" | "error";
-
-const jsonCache = new Map<string, Promise<unknown>>();
-function loadJson<T>(url: string): Promise<T> {
-	let promise = jsonCache.get(url);
-	if (!promise) {
-		promise = fetch(url).then((r) => {
-			if (!r.ok) throw new Error(`${r.status} ${url}`);
-			return r.json();
-		});
-		promise.catch(() => jsonCache.delete(url));
-		jsonCache.set(url, promise);
-	}
-	return promise as Promise<T>;
-}
 
 function pick(map: LanguageMap, lang = "nl") {
 	return (map[lang] ?? map.en ?? map.none)?.[0];

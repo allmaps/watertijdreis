@@ -12,6 +12,7 @@
 	import SheetInfoView from "$lib/components/map/SheetInfoView.svelte";
 	import { HistoricMapSeries } from "$lib/map/HistoricMapSeries.svelte";
 	import EditionPicker from "./EditionPicker.svelte";
+	import CollectionPicker from "../map/CollectionPicker.svelte";
 
 	const mapContext = getContext<MapContext>("mapContext");
 
@@ -53,7 +54,13 @@
 	function addLayer(layer: MapLayer) {
 		layer.visible = true;
 		mapContext.addLayer(layer);
-		currentView = "list";
+
+		if (layer instanceof HistoricMapSeries && layer.collections.length) {
+			selectedLayer = layer;
+			currentView = "settings";
+		} else {
+			currentView = "list";
+		}
 	}
 
 	function removeLayer(layer: MapLayer) {
@@ -185,10 +192,14 @@
 							class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium transition-colors hover:bg-white/15"
 						>
 							<span class="min-w-0 truncate">{layer.name}</span>
-							<span
-								class="ml-auto shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[10px] whitespace-nowrap text-white/60"
-							>
-								{layer.type === "historic-series" ? "Historisch" : "Actueel"}
+							<span class="ml-auto shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/60">
+								{#if layer instanceof HistoricMapSeries && layer.collections.length}
+									Historisch · {layer.collections.length} verzamelingen
+								{:else if layer.type === "historic-series"}
+									Historisch
+								{:else}
+									Actueel
+								{/if}
 							</span>
 							<Plus size={16} class="shrink-0 text-white/70" />
 						</button>
@@ -204,8 +215,13 @@
 					{#if selectedLayer instanceof AhnMapLayer}
 						<AhnLayerSettings layer={selectedLayer} />
 					{/if}
-					{#if selectedLayer instanceof HistoricMapSeries && selectedLayer.hasEditions}
-						<EditionPicker series={selectedLayer}></EditionPicker>
+					{#if selectedLayer instanceof HistoricMapSeries}
+						{#if selectedLayer.collections.length}
+							<CollectionPicker series={selectedLayer} />
+						{/if}
+						{#if selectedLayer.hasEditions}
+							<EditionPicker series={selectedLayer} />
+						{/if}
 					{/if}
 					{#if !(selectedLayer instanceof AhnMapLayer) && !(selectedLayer instanceof HistoricMapSeries && selectedLayer.id === "wsk")}
 						<div class="flex flex-col gap-2">
