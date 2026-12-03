@@ -16,6 +16,7 @@ import type {
 	SeriesSource,
 	SpriteConfig,
 } from "$lib/types/historicmap";
+import { metadataFromAnnotationItem } from "$lib/utils/annotationMeta";
 
 const LABEL_ZOOM_VALUES = [5, 6, 6, 9, 7, 12, 8, 15, 9, 17, 10, 18, 12, 22, 14, 26, 15, 28, 20, 28];
 const EMPTY = { type: "FeatureCollection" as const, features: [] };
@@ -399,9 +400,10 @@ export class HistoricMapSeries extends MapLayer {
 	async #loadAnnotation(layer: WarpedMapLayer, url: string) {
 		const annotation = await fetch(url).then((r) => r.json());
 		const results = await layer.addGeoreferenceAnnotation(annotation);
+		const items: unknown[] = annotation.items ?? [];
 
 		for (const result of results) {
-			if (result.ok) this.#registerMap(layer, result.mapId);
+			if (result.ok) this.#registerMap(layer, result.mapId, metadataFromAnnotationItem(items[result.index] as any));
 			else console.warn(`HistoricMapSeries (${this.name}): kaart ${result.index} kon niet geladen worden`, result);
 		}
 	}
@@ -446,13 +448,20 @@ export class HistoricMapSeries extends MapLayer {
 		state.status = "loading";
 
 		try {
-			const annotation = await loadJson<unknown>(state.url);
+			const annotation = await loadJson<{ items?: unknown[] }>(state.url);
 			const results = await layer.addGeoreferenceAnnotation(annotation);
 			if (layer !== this.warpedMapLayer) return;
 
+			const items = annotation.items ?? [];
 			for (const result of results) {
-				if (result.ok) this.#registerMap(layer, result.mapId, { collection: id });
-				else console.warn(`HistoricMapSeries (${this.name}) ${id}: kaart ${result.index} mislukt`, result);
+				if (result.ok) {
+					this.#registerMap(layer, result.mapId, {
+						collection: id,
+						...metadataFromAnnotationItem(items[result.index] as any),
+					});
+				} else {
+					console.warn(`HistoricMapSeries (${this.name}) ${id}: kaart ${result.index} mislukt`, result);
+				}
 			}
 
 			state.count = results.filter((r) => r.ok).length;

@@ -43,6 +43,9 @@ export type Filter = {
 	edition: "All" | 1 | 2 | 3 | 4 | 5;
 	bis: boolean;
 	type: undefined | "WVE" | "HWP";
+	data?: string;
+	dateLabel?: string;
+	metadata: [string, string][];
 };
 
 export type SpriteConfig = {

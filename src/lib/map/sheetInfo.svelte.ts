@@ -64,7 +64,9 @@ export class SheetInfo {
 	hold = $state(false);
 	infoRequested = $state(false);
 
-	detail = $derived(this.editionLabel ?? this.#historic.seriesOf(this.map?.id ?? null)?.name ?? "");
+	detail = $derived(
+		this.editionLabel ?? this.map?.dateLabel ?? this.#historic.seriesOf(this.map?.id ?? null)?.name ?? ""
+	);
 
 	requestInfo() {
 		if (this.isSelected) this.infoRequested = true;
@@ -100,7 +102,12 @@ export class SheetInfo {
 		return this.editionManifest.items?.find((c) => c.id === m.manifestId) ?? null;
 	});
 
-	metadata = $derived(metadataOf(this.canvas));
+	metadata = $derived.by((): [string | undefined, string | undefined][] => {
+		const fromManifest = metadataOf(this.canvas);
+		if (fromManifest.length) return fromManifest;
+
+		return (this.map?.metadata ?? []).filter(([label]) => label !== "Titel");
+	});
 	canvasImage = $derived(imageServiceOf(this.canvas));
 	currentIsBackside = $derived(this.canvas ? hasText(this.canvas, "Achterkant") : false);
 
